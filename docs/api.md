@@ -44,3 +44,15 @@
 ## 类型
 
 导出的类型包括 `ImageType`、`ImageCompressionPreset`、`CompressionPresetOptions`、`ICompressOptions` 和 `ICompressImgResult`。
+
+## 小程序 API
+
+小程序没有 `File`/`Blob`/DOM，请使用独立入口：
+
+```ts
+import { compressImage } from 'pic-compressor/mini';
+
+const result = await compressImage({ path: tempFilePath, size: fileSize });
+```
+
+参数、返回值、平台能力矩阵和迁移示例见 [mini.md](mini.md)。

@@ -15,12 +15,14 @@ constructive, and focused on improving the library for its users.
 
 ## Project Overview
 
-`pic-compressor` is a zero-runtime-dependency TypeScript library for browser image compression. It accepts `File`,
-`Blob`, and `FileList` input and supports presets, target-size iteration, long-image handling, batch concurrency,
-progress reporting, and cancellation.
+`pic-compressor` is a zero-runtime-dependency TypeScript library for browser and mini-program image compression. The
+browser entry accepts `File`, `Blob`, and `FileList`; the `pic-compressor/mini` entry accepts local file paths and
+returns temporary file paths. Both entries support presets, target-size iteration, long-image handling, batch
+concurrency, progress reporting, and cancellation.
 
-The package publishes ESM, CommonJS, UMD, and TypeScript declaration artifacts. Browser behavior is the public runtime
-contract; Node.js is used only for development, testing, and packaging.
+The package publishes ESM, CommonJS, UMD, and TypeScript declaration artifacts for the browser entry, plus ESM/CommonJS
+and DOM-free declarations for the mini-program entry. Runtime behavior in the target browser or mini-program platform is
+the public contract; Node.js is used only for development, testing, and packaging.
 
 ## Before Opening an Issue
 
@@ -54,19 +56,20 @@ lockfiles.
 
 ## Useful Commands
 
-| Command                 | Purpose                                                       |
-| ----------------------- | ------------------------------------------------------------- |
-| `npm run dev`           | Watch the library build during development                    |
-| `npm run lint`          | Run Oxlint across the repository                              |
-| `npm run format`        | Format supported files with Oxfmt                             |
-| `npm run format:check`  | Check formatting without modifying files                      |
-| `npm run typecheck`     | Run TypeScript validation without emitting files              |
-| `npm test`              | Run the Vitest suite once                                     |
-| `npm run test:watch`    | Run Vitest in watch mode                                      |
-| `npm run test:coverage` | Run tests with V8 coverage thresholds                         |
-| `npm run build`         | Build ESM, CommonJS, declarations, and the UMD bundle         |
-| `npm run publint`       | Validate the published package structure                      |
-| `npm run verify`        | Run lint, format, types, tests, build, and package validation |
+| Command                  | Purpose                                                       |
+| ------------------------ | ------------------------------------------------------------- |
+| `npm run dev`            | Watch the library build during development                    |
+| `npm run lint`           | Run Oxlint across the repository                              |
+| `npm run format`         | Format supported files with Oxfmt                             |
+| `npm run format:check`   | Check formatting without modifying files                      |
+| `npm run typecheck`      | Run TypeScript validation without emitting files              |
+| `npm run typecheck:mini` | Typecheck the mini entry without DOM types                    |
+| `npm test`               | Run the Vitest suite once                                     |
+| `npm run test:watch`     | Run Vitest in watch mode                                      |
+| `npm run test:coverage`  | Run tests with V8 coverage thresholds                         |
+| `npm run build`          | Build ESM, CommonJS, declarations, and the UMD bundle         |
+| `npm run publint`        | Validate the published package structure                      |
+| `npm run verify`         | Run lint, format, types, tests, build, and package validation |
 
 ## Recommended Workflow
 
@@ -80,15 +83,19 @@ lockfiles.
 
 ## Repository Layout
 
-| Path                 | Purpose                                                          |
-| -------------------- | ---------------------------------------------------------------- |
-| `src/index.ts`       | Public types, presets, compression pipeline, and package exports |
-| `test/*.test.ts`     | Vitest/jsdom unit and compatibility tests                        |
-| `docs/api.md`        | Public API reference                                             |
-| `tsdown.config.ts`   | ESM, CommonJS, UMD, declaration, minification, and source maps   |
-| `vitest.config.ts`   | Test environment and coverage thresholds                         |
-| `.github/workflows/` | CI and maintainer-owned release automation                       |
-| `dist/`, `coverage/` | Generated outputs; do not edit or commit them                    |
+| Path                 | Purpose                                                               |
+| -------------------- | --------------------------------------------------------------------- |
+| `src/index.ts`       | Browser public API, decoding, Canvas encoding, and package exports    |
+| `src/core/`          | DOM-free presets, sizing, quality search, validation, and batching    |
+| `src/mini/`          | Path-based mini-program API and WeChat/Alipay/Douyin/uni-app adapters |
+| `test/*.test.ts`     | Vitest browser/jsdom and Node-env mini-program tests                  |
+| `test/types/mini/`   | DOM-free typecheck fixture for the mini entry                         |
+| `docs/api.md`        | Browser API reference                                                 |
+| `docs/mini.md`       | Mini-program API, capability matrix, and migration guide              |
+| `tsdown.config.ts`   | ESM, CommonJS, UMD, declaration, minification, and source maps        |
+| `vitest.config.ts`   | Test environment and coverage thresholds                              |
+| `.github/workflows/` | CI and maintainer-owned release automation                            |
+| `dist/`, `coverage/` | Generated outputs; do not edit or commit them                         |
 
 ## Contribution Guidelines
 
@@ -113,11 +120,13 @@ lockfiles.
 
 ### Tests
 
-Tests use Vitest with jsdom. Mock browser APIs at the narrowest boundary and restore global state after every test.
+Browser tests use Vitest with jsdom. Mini-program core and adapter tests run in the Node environment, stub platform
+globals, and must not rely on DOM types. Mock platform APIs at the narrowest boundary and restore global state after
+every test.
 
 Changes to compression behavior should consider coverage for:
 
-- `File`, `Blob`, and `FileList` input
+- `File`, `Blob`, and `FileList` input, plus mini-program path input
 - Small-file bypass and keep-original behavior
 - Landscape, portrait, square, long-image, and pixel-budget sizing
 - JPEG, PNG, WebP, AVIF, and Canvas MIME fallback
@@ -125,7 +134,8 @@ Changes to compression behavior should consider coverage for:
 - `canvas.toBlob` and Data URL encoding paths
 - Target-size quality search and dimension reduction
 - Progress callbacks, abort signals, batch order, and concurrency
-- Invalid input, unsupported browser features, decoding errors, and encoding errors
+- Invalid input, unsupported browser or platform features, decoding errors, and encoding errors
+- Mini-program native compression, canvas fallback, temp-file cleanup, and platform capability detection
 
 Coverage thresholds are defined in `vitest.config.ts`. New code should not merely satisfy the global percentage; tests
 should assert the behavior and regression being protected.

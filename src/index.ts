@@ -3,13 +3,22 @@
  * @packageDocumentation
  */
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object';
-}
+import { mapWithConcurrency } from './core/batch';
+import {
+  DEFAULT_MAX_CANVAS_DIMENSION,
+  DEFAULT_MAX_ITERATIONS,
+  IMAGE_COMPRESSION_PRESETS,
+  IMAGE_TYPES
+} from './core/presets';
+import { searchQuality, supportsLossyQuality } from './core/quality';
+import { calculateTargetSize } from './core/sizing';
+import type { CompressionPresetOptions, ImageCompressionPreset, ImageType } from './core/types';
+import { assertFiniteNumber, isObject, normalizeMime, replaceFileExtension } from './core/validation';
 
-export type ImageType = 'image/jpeg' | 'image/png' | 'image/webp' | 'image/avif';
+export type { CompressionPresetOptions, ImageCompressionPreset, ImageType };
+export { IMAGE_COMPRESSION_PRESETS };
+
 type CompressOutputMode = 'legacy' | 'compact';
-export type ImageCompressionPreset = 'balanced' | 'social' | 'high-quality' | 'thumbnail' | 'long-image';
 
 export interface ICompressOptions {
   /** 业务场景预设，显式传入的其他选项优先级更高，默认 balanced */
@@ -106,23 +115,6 @@ interface DecodedImage {
   release: () => void;
 }
 
-export interface CompressionPresetOptions {
-  quality: number;
-  minQuality: number;
-  maxWidth?: number;
-  maxHeight?: number;
-  maxPixels: number;
-  targetFileSizeKB?: number;
-  preserveLongImage?: boolean;
-}
-
-const IMAGE_TYPES: ImageType[] = ['image/jpeg', 'image/png', 'image/webp', 'image/avif'];
-const DEFAULT_MAX_EDGE = 2560;
-const DEFAULT_MAX_PIXELS = 8 * 1024 * 1024;
-const LONG_IMAGE_RATIO = 3;
-const DEFAULT_MAX_CANVAS_DIMENSION = 8192;
-const DEFAULT_MAX_ITERATIONS = 8;
-
 /** Detect whether the current runtime can create a usable Canvas 2D context. */
 export function supportCanvas(): boolean {
   if (typeof document === 'undefined' || typeof document.createElement !== 'function') return false;
@@ -134,52 +126,6 @@ export function supportCanvas(): boolean {
     return false;
   }
 }
-
-export const IMAGE_COMPRESSION_PRESETS: Readonly<Record<ImageCompressionPreset, Readonly<CompressionPresetOptions>>> = {
-  balanced: {
-    quality: 0.82,
-    minQuality: 0.6,
-    maxWidth: 1920,
-    maxHeight: 1920,
-    maxPixels: 6 * 1024 * 1024,
-    targetFileSizeKB: 500,
-    preserveLongImage: true
-  },
-  social: {
-    quality: 0.82,
-    minQuality: 0.62,
-    maxWidth: 1280,
-    maxHeight: 1280,
-    maxPixels: 4 * 1024 * 1024,
-    targetFileSizeKB: 300,
-    preserveLongImage: true
-  },
-  'high-quality': {
-    quality: 0.88,
-    minQuality: 0.72,
-    maxWidth: 2560,
-    maxHeight: 2560,
-    maxPixels: DEFAULT_MAX_PIXELS,
-    targetFileSizeKB: 1024,
-    preserveLongImage: true
-  },
-  thumbnail: {
-    quality: 0.78,
-    minQuality: 0.58,
-    maxWidth: 400,
-    maxHeight: 400,
-    maxPixels: 400 * 400,
-    targetFileSizeKB: 30
-  },
-  'long-image': {
-    quality: 0.82,
-    minQuality: 0.65,
-    maxWidth: 1080,
-    maxHeight: DEFAULT_MAX_CANVAS_DIMENSION,
-    maxPixels: 12 * 1024 * 1024,
-    preserveLongImage: true
-  }
-};
 
 function isFile(value: unknown): value is File {
   return (
@@ -209,12 +155,6 @@ function createAbortError(): Error {
 
 function throwIfAborted(signal?: AbortSignal): void {
   if (signal?.aborted) throw createAbortError();
-}
-
-function assertFiniteNumber(value: unknown, name: string, min: number, max = Infinity): asserts value is number {
-  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
-    throw new RangeError(`${name} must be a finite number between ${min} and ${max}`);
-  }
 }
 
 function normalizeOptions(options: ICompressOptions): NormalizedCompressOptions {
@@ -309,41 +249,6 @@ function normalizeOptions(options: ICompressOptions): NormalizedCompressOptions 
 
 function blobToFile(blob: Blob, fileName: string): File {
   return new File([blob], fileName, { type: blob.type, lastModified: Date.now() });
-}
-
-function calculateTargetSize(
-  maxWidth: number | undefined,
-  maxHeight: number | undefined,
-  maxPixels: number,
-  maxCanvasDimension: number,
-  preserveLongImage: boolean,
-  originWidth: number,
-  originHeight: number
-): { width: number; height: number } {
-  let targetMaxWidth = maxWidth;
-  let targetMaxHeight = maxHeight;
-
-  if (targetMaxWidth === undefined && targetMaxHeight === undefined) {
-    targetMaxWidth = DEFAULT_MAX_EDGE;
-    targetMaxHeight = DEFAULT_MAX_EDGE;
-  }
-
-  const aspectRatio = Math.max(originWidth / originHeight, originHeight / originWidth);
-  if (preserveLongImage && aspectRatio >= LONG_IMAGE_RATIO) {
-    if (originWidth >= originHeight) targetMaxWidth = maxCanvasDimension;
-    else targetMaxHeight = maxCanvasDimension;
-  }
-
-  targetMaxWidth = Math.min(targetMaxWidth ?? maxCanvasDimension, maxCanvasDimension);
-  targetMaxHeight = Math.min(targetMaxHeight ?? maxCanvasDimension, maxCanvasDimension);
-  const dimensionScale = Math.min(1, targetMaxWidth / originWidth, targetMaxHeight / originHeight);
-  const pixelScale = Math.min(1, Math.sqrt(maxPixels / (originWidth * originHeight)));
-  const scale = Math.min(dimensionScale, pixelScale);
-
-  return {
-    width: Math.max(1, Math.floor(originWidth * scale)),
-    height: Math.max(1, Math.floor(originHeight * scale))
-  };
 }
 
 function readBlob(blob: Blob, mode: 'dataURL', signal?: AbortSignal): Promise<string>;
@@ -479,23 +384,6 @@ function canvasToBlob(canvas: HTMLCanvasElement, mime: ImageType, quality: numbe
   }
 }
 
-function normalizeMime(mime: string): ImageType | undefined {
-  if (mime === 'image/jpg') return 'image/jpeg';
-  return IMAGE_TYPES.includes(mime as ImageType) ? (mime as ImageType) : undefined;
-}
-
-function replaceFileExtension(name: string, mime: ImageType): string {
-  const extension: Record<ImageType, string> = {
-    'image/jpeg': 'jpg',
-    'image/png': 'png',
-    'image/webp': 'webp',
-    'image/avif': 'avif'
-  };
-  const dotIndex = name.lastIndexOf('.');
-  const baseName = dotIndex > 0 ? name.slice(0, dotIndex) : name || 'image';
-  return `${baseName}.${extension[mime]}`;
-}
-
 interface CanvasEncodingResult {
   blob: Blob;
   mime: ImageType;
@@ -524,10 +412,6 @@ function requiresCompression(file: File, options: NormalizedCompressOptions): bo
   );
 }
 
-function supportsLossyQuality(mime: ImageType): boolean {
-  return mime === 'image/jpeg' || mime === 'image/webp' || mime === 'image/avif';
-}
-
 function getEncodedMime(blob: Blob, requestedMime: ImageType, strictMime: boolean): ImageType {
   const actualMime = normalizeMime(blob.type);
   if (!actualMime) throw new Error(`Canvas returned unsupported image mime type: ${blob.type || 'unknown'}`);
@@ -544,46 +428,33 @@ async function encodeCanvas(
   remainingIterations: number,
   completedIterations: number
 ): Promise<CanvasEncodingResult> {
-  let iterations = 0;
-  const encode = async (quality: number): Promise<{ blob: Blob; mime: ImageType; quality: number }> => {
-    throwIfAborted(options.signal);
-    const blob = await canvasToBlob(canvas, options.mime, quality);
-    iterations++;
-    reportProgress(options, 10 + ((completedIterations + iterations) / options.maxIterations) * 80);
-    return { blob, mime: getEncodedMime(blob, options.mime, options.strictMime), quality };
-  };
-
-  const result = await encode(options.quality);
-  if (
-    targetBytes === undefined ||
-    result.blob.size <= targetBytes ||
-    !supportsLossyQuality(result.mime) ||
-    remainingIterations <= 1 ||
-    options.quality <= options.minQuality
-  ) {
-    return { ...result, iterations };
-  }
-
-  const minimumQualityResult = await encode(options.minQuality);
-  if (minimumQualityResult.blob.size > targetBytes) {
-    return { ...minimumQualityResult, iterations };
-  }
-
-  let bestResult = minimumQualityResult;
-  let lowerQuality = options.minQuality;
-  let upperQuality = options.quality;
-  const searchIterations = remainingIterations - iterations;
-  for (let index = 0; index < searchIterations && upperQuality - lowerQuality > 0.01; index++) {
-    const nextQuality = (lowerQuality + upperQuality) / 2;
-    const nextResult = await encode(nextQuality);
-    if (nextResult.blob.size <= targetBytes) {
-      bestResult = nextResult;
-      lowerQuality = nextQuality;
-    } else {
-      upperQuality = nextQuality;
+  let attempts = 0;
+  const result = await searchQuality<Blob>({
+    initialQuality: options.quality,
+    minQuality: options.minQuality,
+    maxIterations: remainingIterations,
+    targetBytes,
+    supportsLossyQuality,
+    encode: async (quality) => {
+      throwIfAborted(options.signal);
+      const blob = await canvasToBlob(canvas, options.mime, quality);
+      attempts++;
+      reportProgress(options, 10 + ((completedIterations + attempts) / options.maxIterations) * 80);
+      return {
+        payload: blob,
+        size: blob.size,
+        mime: getEncodedMime(blob, options.mime, options.strictMime),
+        quality
+      };
     }
-  }
-  return { ...bestResult, iterations };
+  });
+
+  return {
+    blob: result.best.payload,
+    mime: result.best.mime as ImageType,
+    quality: result.best.quality,
+    iterations: result.iterations
+  };
 }
 
 async function encodeImage(
@@ -738,29 +609,6 @@ async function compressOne(
   } finally {
     decoded.release();
   }
-}
-
-async function mapWithConcurrency<T, R>(
-  items: T[],
-  concurrency: number,
-  worker: (item: T, index: number) => Promise<R>
-): Promise<R[]> {
-  const results: R[] = [];
-  let cursor = 0;
-  let failed = false;
-  const execute = async () => {
-    while (!failed && cursor < items.length) {
-      const index = cursor++;
-      try {
-        results[index] = await worker(items[index]!, index);
-      } catch (error) {
-        failed = true;
-        throw error;
-      }
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, execute));
-  return results;
 }
 
 /**

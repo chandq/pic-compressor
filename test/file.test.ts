@@ -363,6 +363,20 @@ describe('file functions', () => {
       expect(explicitResult).toMatchObject({ width: 128, height: 1280 });
     });
 
+    it('uses high-quality preset dimensions and quality when the target is already met', async () => {
+      mockBitmap(4000, 3000);
+      const { canvas } = mockCanvas(new Blob([new Uint8Array(400 * 1024)], { type: 'image/jpeg' }));
+
+      const result = await compressImage(createLargeFile('photo.jpg', 'image/jpeg', 2 * 1024 * 1024), {
+        preset: 'high-quality',
+        targetFileSizeKB: 500,
+        outputMode: 'compact'
+      });
+
+      expect(result).toMatchObject({ width: 2560, height: 1920, targetAchieved: true });
+      expect(canvas.toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.88);
+    });
+
     it('allows disabling a preset target size while retaining its dimensions', async () => {
       mockBitmap(1200, 800);
       const { canvas } = mockCanvas(new Blob(['compressed'], { type: 'image/jpeg' }));

@@ -1,18 +1,23 @@
 {
   "name": "pic-compressor",
   "version": "0.1.3",
-  "description": "🦅 Zero-dependency browser image compressor with presets, target-size iteration, long-image support, and batch processing.",
+  "description": "🦅 Zero-dependency image compressor for browsers and mini-programs (WeChat, Alipay, Douyin, uni-app) with presets, target-size iteration, long-image support, and batch processing.",
   "keywords": [
+    "alipay",
     "avif",
     "compress",
     "compressImage",
     "compressImg",
     "compressor",
+    "douyin",
     "image",
     "jpeg",
+    "miniprogram",
     "pic-compressor",
     "png",
-    "webp"
+    "uniapp",
+    "webp",
+    "wechat"
   ],
   "homepage": "https://github.com/chandq/pic-compressor#readme",
   "bugs": {
@@ -25,7 +30,8 @@
     "url": "git+https://github.com/chandq/pic-compressor.git"
   },
   "files": [
-    "dist"
+    "dist",
+    "mini"
   ],
   "type": "module",
   "sideEffects": false,
@@ -48,7 +54,18 @@
       "default": "./dist/index.mjs"
     },
     "./umd": "./dist/index.umd.js",
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./mini": {
+      "import": {
+        "types": "./dist/mini/index.d.mts",
+        "default": "./dist/mini/index.mjs"
+      },
+      "require": {
+        "types": "./dist/mini/index.d.cts",
+        "default": "./dist/mini/index.cjs"
+      },
+      "default": "./dist/mini/index.mjs"
+    }
   },
   "publishConfig": {
     "access": "public",
@@ -64,9 +81,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "verify": "npm run lint && npm run format:check && npm run typecheck && npm run test && npm run build && npm run publint",
+    "verify": "npm run lint && npm run format:check && npm run typecheck && npm run typecheck:mini && npm run test && npm run build && npm run publint",
     "publint": "publint --pack npm",
-    "prepublishOnly": "npm run verify"
+    "prepublishOnly": "npm run verify",
+    "typecheck:mini": "tsc -p test/types/mini/tsconfig.json"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",

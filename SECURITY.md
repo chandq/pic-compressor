@@ -45,9 +45,14 @@ in a way that can be mitigated by this project.
 
 ## Security and Privacy Notes for Users
 
-`pic-compressor` performs image decoding and Canvas encoding in the caller's browser or WebView. The library does not
-upload images or make network requests by itself. Applications remain responsible for how input and output files are
-stored, logged, transmitted, and authorized.
+`pic-compressor` performs image decoding and Canvas encoding in the caller's browser, WebView, or mini-program runtime.
+The library does not upload images or make network requests by itself. Applications remain responsible for how input and
+output files are stored, logged, transmitted, and authorized.
+
+The mini-program entry works with platform-local temporary file paths. It may create intermediate temp files during
+target-size search; the compressor attempts to delete failed or superseded outputs, but the final output path is owned by
+the caller. Treat paths, file sizes, and MIME types reported by the platform as untrusted, delete temp files after upload
+when appropriate, and avoid logging sensitive paths or image data.
 
 Treat image input as untrusted:
 
@@ -55,7 +60,8 @@ Treat image input as untrusted:
 - Use conservative `maxPixels`, `maxCanvasDimension`, and `concurrency` values on memory-constrained devices.
 - Prefer `outputMode: 'compact'` when Data URLs and byte arrays are not required; legacy output retains additional
   in-memory copies of image data.
-- Use `AbortSignal` to cancel work when users navigate away or resource limits are reached.
+- Use an `AbortSignal` (browser) or `{ aborted: boolean }` signal (mini-program) to cancel work when users navigate
+  away or resource limits are reached. Mini-program cancellation is cooperative and cannot interrupt a native call.
 - Set `strictMime: true` when the output format is security- or protocol-sensitive. Canvas implementations may
   otherwise fall back to another supported format.
 - Validate the returned `file.type` and file extension before upload. Client-provided MIME types and names are not a

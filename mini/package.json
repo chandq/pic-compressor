@@ -1,0 +1,8 @@
+{
+  "name": "pic-compressor-mini-entry",
+  "private": true,
+  "sideEffects": false,
+  "main": "../dist/mini/index.cjs",
+  "module": "../dist/mini/index.mjs",
+  "types": "../dist/mini/index.d.mts"
+}
