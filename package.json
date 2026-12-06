@@ -1,6 +1,6 @@
 {
   "name": "pic-compressor",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "🦅 Zero-dependency image compressor for browsers and mini-programs (WeChat, Alipay, Douyin, uni-app) with presets, target-size iteration, long-image support, and batch processing.",
   "keywords": [
     "alipay",
