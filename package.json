@@ -99,5 +99,10 @@
   },
   "engines": {
     "node": ">=16"
+  },
+  "standard-version": {
+    "scripts": {
+      "postchangelog": "oxfmt --write CHANGELOG.md"
+    }
   }
 }

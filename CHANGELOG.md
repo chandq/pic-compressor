@@ -4,10 +4,9 @@ All notable changes to this project will be documented in this file. See [standa
 
 ### [0.1.4](https://github.com/chandq/pic-compressor/compare/v0.1.3...v0.1.4) (2026-12-06)
 
-
 ### Features
 
-* **mini:** add mini-program image compression pipeline ([954f628](https://github.com/chandq/pic-compressor/commit/954f628331bbd77ec5e5902c4baeabf78ad46642))
+- **mini:** add mini-program image compression pipeline ([954f628](https://github.com/chandq/pic-compressor/commit/954f628331bbd77ec5e5902c4baeabf78ad46642))
 
 ### [0.1.3](https://github.com/chandq/pic-compressor/compare/v0.1.2...v0.1.3) (2026-09-20)
 
