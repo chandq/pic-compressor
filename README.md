@@ -71,6 +71,8 @@ console.log(result.path, result.beforeKB, result.afterKB);
 
 ## 开发
 
+开发和测试工具链需要 Node.js 22 或 24；`engines` 字段只描述发布包的运行时兼容范围。
+
 ```bash
 npm install
 npm run verify

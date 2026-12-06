@@ -21,7 +21,8 @@ jobs:
     timeout-minutes: 10
     strategy:
       matrix:
-        node-version: [18.x, 20.x, 22.x, 24.x]
+        # jsdom 30 / undici 8 / Vitest 5 require Node.js 22+ for the test toolchain.
+        node-version: [22.x, 24.x]
         os: [ubuntu-latest, windows-latest]
 
     steps:
